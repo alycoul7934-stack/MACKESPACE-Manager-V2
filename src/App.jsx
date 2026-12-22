@@ -5,6 +5,7 @@ import {
   Package, Plus, Search, Settings, ShoppingBag, Truck, Wallet, X, Zap
 } from 'lucide-react';
 import { supabase, supabaseConfigured } from './lib/supabase';
+import MarketingStudio from './MarketingStudio';
 
 const NAV = [
   { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
@@ -12,6 +13,7 @@ const NAV = [
   { id: 'suppliers', label: 'Fournisseurs', icon: Truck },
   { id: 'sales', label: 'Ventes', icon: ShoppingBag },
   { id: 'weborders', label: 'Commandes en ligne', icon: ClipboardList },
+  { id: 'marketing', label: 'Studio publicitaire IA', icon: Zap },
   { id: 'purchases', label: 'Achats', icon: ArrowDownToLine },
   { id: 'expenses', label: 'Dépenses', icon: Wallet },
 ];
@@ -138,7 +140,7 @@ function App() {
       <header className="topbar"><div className="top-left"><button className="icon-btn menu-btn" onClick={()=>setMobileNav(true)}><Menu size={20}/></button><div><p className="breadcrumb">MACKESPACE <span>/</span> {current.label.toUpperCase()}</p><h1>{current.label}</h1></div></div><div className="top-actions"><span className="today">{new Date().toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><div className="avatar">{(profile.display_name || 'A').slice(0,1).toUpperCase()}</div><div className="user-label"><b>{profile.display_name || 'Administrateur'}</b><small>Propriétaire</small></div></div></header>
       <div className="page-content">
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice('')}>×</button></div>}
-        {page === 'dashboard' ? <Dashboard data={data} totals={totals} onNavigate={setPage}/> :
+        {page === 'dashboard' ? <Dashboard data={data} totals={totals} onNavigate={setPage}/> : page === 'marketing' ? <MarketingStudio products={data.products.filter(p => p.is_active !== false)} /> :
           <section className="panel">
             <div className="panel-head"><div><p className="eyebrow">GESTION</p><h2>{current.label}</h2><p className="muted">{page === 'products' ? 'Catalogue, prix et niveaux de stock.' : page === 'suppliers' ? 'Répertoire de vos partenaires.' : page === 'expenses' ? 'Suivi des sorties de caisse.' : page === 'weborders' ? 'Commandes clients reçues depuis la boutique publique.' : 'Historique des opérations enregistrées.'}</p></div>{['products','suppliers','expenses'].includes(page) && <button className="primary" onClick={()=>setModal(page)}><Plus size={17}/> Ajouter</button>}</div>
             <div className="table-tools"><div className="search-box"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher…" /></div><span>{rows.length} résultat(s)</span></div>
