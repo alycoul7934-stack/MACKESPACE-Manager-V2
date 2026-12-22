@@ -101,8 +101,8 @@ Deno.serve(async (req) => {
       owner_id: OWNER_ID, reference, customer_name: String(customer.name).trim(),
       customer_phone: String(customer.phone).trim(), customer_email: customer.email || null,
       delivery_address: String(customer.address).trim(),
-      delivery_latitude: Number.isFinite(Number(customer.latitude)) ? Number(customer.latitude) : null,
-      delivery_longitude: Number.isFinite(Number(customer.longitude)) ? Number(customer.longitude) : null,
+      delivery_latitude: customer.latitude != null && Number.isFinite(Number(customer.latitude)) ? Number(customer.latitude) : null,
+      delivery_longitude: customer.longitude != null && Number.isFinite(Number(customer.longitude)) ? Number(customer.longitude) : null,
       delivery_instructions: customer.instructions || null, subtotal, delivery_fee: 0,
       total_amount: subtotal, currency: "XOF", status: "pending_payment", payment_status: "pending",
     }).select("id,reference,total_amount").single();
