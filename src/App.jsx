@@ -105,7 +105,13 @@ function App() {
   }), [data]);
 
   async function signOut() { await supabase.auth.signOut(); setSession(null); setProfile(null); setData({ products: [], suppliers: [], sales: [], purchases: [], expenses: [], store_orders: [] }); }
-  async function updateOrderStatus(id, status) {\n    const { error } = await supabase.from('store_orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);\n    if (error) { setNotice(error.message); return; }\n    setNotice('Statut de la commande mis à jour.'); await refresh();\n  }\n\n  async function saveRecord(table, values) {
+  async function updateOrderStatus(id, status) {
+    const { error } = await supabase.from('store_orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) { setNotice(error.message); return; }
+    setNotice('Statut de la commande mis à jour.'); await refresh();
+  }
+
+  async function saveRecord(table, values) {
     const { error } = await supabase.from(table).insert(values);
     if (error) throw error;
     setModal(''); setNotice('Enregistrement effectué.'); await refresh();
