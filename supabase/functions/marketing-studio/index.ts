@@ -18,7 +18,7 @@ function outputText(data: any): string {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Méthode non autorisée." }, 405);
-  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return reply({ error: "Connexion administrateur requise." }, 401);
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) return reply({ error: "La clé IA OpenAI n’est pas encore configurée dans Supabase." }, 503);
@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
       .select("id,name,brand,category,description,sale_price,stock_quantity,image_url,is_active")
       .eq("id", productId).single();
     if (productError || !product || product.is_active === false) return reply({ error: "Produit introuvable ou inactif." }, 404);
-    if (!product.image_url || !/^https:\\/\\//i.test(product.image_url)) return reply({ error: "Ajoutez une photo publique HTTPS à ce produit." }, 400);
+    if (!product.image_url || new URL(product.image_url).protocol !== "https:") return reply({ error: "Ajoutez une photo publique HTTPS à ce produit." }, 400);
     const price = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(product.sale_price || 0)) + " FCFA";
     const productFacts = [
       "Nom: " + product.name, product.brand ? "Marque: " + product.brand : "",
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
       product.description ? "Description enregistrée: " + product.description : "",
       "Prix enregistré: " + price,
       product.stock_quantity != null ? "Stock enregistré: " + product.stock_quantity : "",
-    ].filter(Boolean).join("\\n");
+    ].filter(Boolean).join("\n");
     const textPrompt = `Tu es le rédacteur commercial de MackeSpace, boutique électronique au Mali. Écris une publication prête à copier pour ${String(body.platform || "Facebook et WhatsApp").slice(0,80)}. Ton: ${String(body.tone || "Dynamique et professionnel").slice(0,100)}.
 Faits exacts du catalogue:
 ${productFacts}
