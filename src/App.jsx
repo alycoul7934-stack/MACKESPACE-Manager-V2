@@ -11,6 +11,7 @@ const NAV = [
   { id: 'products', label: 'Produits & stocks', icon: Package },
   { id: 'suppliers', label: 'Fournisseurs', icon: Truck },
   { id: 'sales', label: 'Ventes', icon: ShoppingBag },
+  { id: 'weborders', label: 'Commandes en ligne', icon: ClipboardList },
   { id: 'purchases', label: 'Achats', icon: ArrowDownToLine },
   { id: 'expenses', label: 'Dépenses', icon: Wallet },
 ];
@@ -50,7 +51,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState('dashboard');
   const [mobileNav, setMobileNav] = useState(false);
-  const [data, setData] = useState({ products: [], suppliers: [], sales: [], purchases: [], expenses: [] });
+  const [data, setData] = useState({ products: [], suppliers: [], sales: [], purchases: [], expenses: [], store_orders: [] });
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [modal, setModal] = useState('');
@@ -65,8 +66,8 @@ function App() {
 
   const refresh = useCallback(async () => {
     if (!session?.user) return;
-    const tables = ['products', 'suppliers', 'sales', 'purchases', 'expenses'];
-    const results = await Promise.all(tables.map((table) => supabase.from(table).select('*').order(table === 'products' || table === 'suppliers' ? 'created_at' : table === 'sales' ? 'sale_date' : table === 'purchases' ? 'purchase_date' : 'expense_date', { ascending: false }).limit(100)));
+    const tables = ['products', 'suppliers', 'sales', 'purchases', 'expenses', 'store_orders'];
+    const results = await Promise.all(tables.map((table) => supabase.from(table).select(table === 'store_orders' ? '*,store_order_items(*)' : '*').order(table === 'products' || table === 'suppliers' || table === 'store_orders' ? 'created_at' : table === 'sales' ? 'sale_date' : table === 'purchases' ? 'purchase_date' : 'expense_date', { ascending: false }).limit(100)));
     const failed = results.find((r) => r.error);
     if (failed) throw failed.error;
     setData(Object.fromEntries(tables.map((table, i) => [table, results[i].data || []])));
@@ -103,8 +104,8 @@ function App() {
     low: data.products.filter(p => Number(p.stock_quantity || 0) <= Number(p.minimum_stock || 0)).length,
   }), [data]);
 
-  async function signOut() { await supabase.auth.signOut(); setSession(null); setProfile(null); setData({ products: [], suppliers: [], sales: [], purchases: [], expenses: [] }); }
-  async function saveRecord(table, values) {
+  async function signOut() { await supabase.auth.signOut(); setSession(null); setProfile(null); setData({ products: [], suppliers: [], sales: [], purchases: [], expenses: [], store_orders: [] }); }
+  async function updateOrderStatus(id, status) {\n    const { error } = await supabase.from('store_orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);\n    if (error) { setNotice(error.message); return; }\n    setNotice('Statut de la commande mis à jour.'); await refresh();\n  }\n\n  async function saveRecord(table, values) {
     const { error } = await supabase.from(table).insert(values);
     if (error) throw error;
     setModal(''); setNotice('Enregistrement effectué.'); await refresh();
@@ -117,7 +118,7 @@ function App() {
 
   const current = NAV.find(n => n.id === page) || NAV[0];
   const filtered = (rows, fields) => rows.filter(row => fields.some(f => String(row[f] ?? '').toLowerCase().includes(search.toLowerCase())));
-  const rows = page === 'products' ? filtered(data.products, ['name','brand','category','sku']) : page === 'suppliers' ? filtered(data.suppliers, ['name','phone','email']) : page === 'sales' ? filtered(data.sales, ['reference','customer_name','customer_phone']) : page === 'purchases' ? filtered(data.purchases, ['reference','status']) : page === 'expenses' ? filtered(data.expenses, ['title','category','reference']) : [];
+  const rows = page === 'products' ? filtered(data.products, ['name','brand','category','sku']) : page === 'suppliers' ? filtered(data.suppliers, ['name','phone','email']) : page === 'sales' ? filtered(data.sales, ['reference','customer_name','customer_phone']) : page === 'purchases' ? filtered(data.purchases, ['reference','status']) : page === 'expenses' ? filtered(data.expenses, ['title','category','reference']) : page === 'weborders' ? filtered(data.store_orders, ['reference','customer_name','customer_phone','status']) : [];
 
   return <div className="app-shell">
     <aside className={mobileNav ? 'sidebar open' : 'sidebar'}>
@@ -133,9 +134,9 @@ function App() {
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice('')}>×</button></div>}
         {page === 'dashboard' ? <Dashboard data={data} totals={totals} onNavigate={setPage}/> :
           <section className="panel">
-            <div className="panel-head"><div><p className="eyebrow">GESTION</p><h2>{current.label}</h2><p className="muted">{page === 'products' ? 'Catalogue, prix et niveaux de stock.' : page === 'suppliers' ? 'Répertoire de vos partenaires.' : page === 'expenses' ? 'Suivi des sorties de caisse.' : 'Historique des opérations enregistrées.'}</p></div>{['products','suppliers','expenses'].includes(page) && <button className="primary" onClick={()=>setModal(page)}><Plus size={17}/> Ajouter</button>}</div>
+            <div className="panel-head"><div><p className="eyebrow">GESTION</p><h2>{current.label}</h2><p className="muted">{page === 'products' ? 'Catalogue, prix et niveaux de stock.' : page === 'suppliers' ? 'Répertoire de vos partenaires.' : page === 'expenses' ? 'Suivi des sorties de caisse.' : page === 'weborders' ? 'Commandes clients reçues depuis la boutique publique.' : 'Historique des opérations enregistrées.'}</p></div>{['products','suppliers','expenses'].includes(page) && <button className="primary" onClick={()=>setModal(page)}><Plus size={17}/> Ajouter</button>}</div>
             <div className="table-tools"><div className="search-box"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher…" /></div><span>{rows.length} résultat(s)</span></div>
-            <DataTable page={page} rows={rows}/>
+            {page === 'weborders' ? <OrderTable rows={rows} onStatusChange={updateOrderStatus}/> : <DataTable page={page} rows={rows}/>}
           </section>}
       </div>
     </main>
@@ -171,6 +172,14 @@ function DataTable({page,rows}) {
     expenses: [['title','Dépense'],['category','Catégorie'],['expense_date','Date'],['amount','Montant']],
   };
   return <div className="table-wrap"><table><thead><tr>{configs[page].map(([key,label])=><th key={key}>{label}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={row.id}>{configs[page].map(([key])=><td key={key}>{['sale_price','total_amount','amount'].includes(key) ? money(row[key]) : key.endsWith('_date') ? new Date(row[key]).toLocaleDateString('fr-FR') : key === 'stock_quantity' ? <span className={Number(row[key]) <= Number(row.minimum_stock || 0) ? 'stock low' : 'stock'}>{row[key]}</span> : row[key] || '—'}</td>)}</tr>)}</tbody></table></div>;
+}
+
+
+function OrderTable({rows,onStatusChange}) {
+  if (!rows.length) return <div className="empty-state"><div className="empty-icon"><ClipboardList size={24}/></div><b>Aucune commande en ligne</b><p>Les commandes validées par les clients apparaîtront ici.</p></div>;
+  const labels = {pending_payment:'Paiement en attente',paid:'Payée',confirmed:'Confirmée',preparing:'En préparation',out_for_delivery:'En livraison',delivered:'Livrée',cancelled:'Annulée',payment_failed:'Paiement échoué'};
+  const next = ['paid','confirmed','preparing','out_for_delivery','delivered','cancelled'];
+  return <div className="table-wrap"><table><thead><tr><th>Commande</th><th>Client</th><th>Articles</th><th>Total</th><th>Paiement</th><th>Livraison</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><b>{row.reference}</b><small style={{display:'block'}}>{new Date(row.created_at).toLocaleString('fr-FR')}</small></td><td>{row.customer_name}<small style={{display:'block'}}>{row.customer_phone}</small><small style={{display:'block'}}>{row.delivery_address}</small>{row.delivery_latitude && row.delivery_longitude && <a href={`https://www.google.com/maps?q=${row.delivery_latitude},${row.delivery_longitude}`} target="_blank" rel="noreferrer">Voir GPS ↗</a>}</td><td>{(row.store_order_items||[]).map(x=><div key={x.id}>{x.quantity} × {x.product_name}</div>)}</td><td>{money(row.total_amount)}</td><td>{row.payment_status === 'succeeded' ? 'Payé' : row.payment_status === 'failed' ? 'Échec' : 'En attente'}</td><td><select value={row.status} onChange={e=>onStatusChange(row.id,e.target.value)}>{[row.status,...next.filter(x=>x!==row.status)].map(x=><option key={x} value={x}>{labels[x]||x}</option>)}</select><small style={{display:'block'}}>{labels[row.status]||row.status}</small></td></tr>)}</tbody></table></div>;
 }
 
 function RecordModal({type,onClose,onSave}) {
