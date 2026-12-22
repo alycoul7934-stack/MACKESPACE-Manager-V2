@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/boutique", "destination": "/" }, { "source": "/boutique/:path*", "destination": "/" }]
+}
