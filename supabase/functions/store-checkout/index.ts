@@ -31,7 +31,11 @@ Deno.serve(async (req) => {
   const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
   try {
-    const body = await req.json();
+    const rawBody = await req.text();
+    const contentType = req.headers.get("content-type") || "";
+    const body = contentType.includes("application/json")
+      ? JSON.parse(rawBody || "{}")
+      : Object.fromEntries(new URLSearchParams(rawBody));
 
     // CinetPay calls this endpoint asynchronously. Never trust the notification itself:
     // fetch the transaction status directly from CinetPay before updating the order.
@@ -49,8 +53,9 @@ Deno.serve(async (req) => {
       const { data: payment } = await db.from("store_payments").select("id,order_id,amount,status").eq("transaction_id", transactionId).maybeSingle();
       if (!payment) return reply({ received: true, ignored: true });
       if (status === "SUCCESS" && payment.status !== "succeeded") {
-        await db.from("store_payments").update({ status: "succeeded", provider_payload: verified, verified_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", payment.id);
-        await db.from("store_orders").update({ payment_status: "succeeded", status: "paid", updated_at: new Date().toISOString() }).eq("id", payment.order_id);
+        await db.from("store_payments").update({ provider_payload: verified, updated_at: new Date().toISOString() }).eq("id", payment.id);
+        const { error: finalizeError } = await db.rpc("mark_store_order_paid", { p_transaction_id: transactionId });
+        if (finalizeError) return reply({ error: "Paiement vérifié, mais finalisation de la commande à réconcilier." }, 500);
       } else if (["FAILED", "EXPIRED"].includes(status)) {
         await db.from("store_payments").update({ status: "failed", provider_payload: verified, updated_at: new Date().toISOString() }).eq("id", payment.id);
         await db.from("store_orders").update({ payment_status: "failed", status: "payment_failed", updated_at: new Date().toISOString() }).eq("id", payment.order_id);
@@ -63,7 +68,7 @@ Deno.serve(async (req) => {
     }
     const customer = body.customer || {};
     const items = Array.isArray(body.items) ? body.items : [];
-    if (!customer.name || !customer.phone || !customer.address || items.length === 0 || items.length > 30) {
+    if (!customer.name || !customer.phone || !customer.address || !(customer.email || Deno.env.get("CINETPAY_CUSTOMER_EMAIL")) || items.length === 0 || items.length > 30) {
       return reply({ error: "Renseignez votre nom, téléphone, adresse et au moins un article." }, 400);
     }
     const ids = [...new Set(items.map((x: any) => String(x.product_id || "")))];
