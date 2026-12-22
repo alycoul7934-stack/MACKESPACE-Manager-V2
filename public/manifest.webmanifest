@@ -1,0 +1,16 @@
+{
+  "id": "/boutique",
+  "name": "MackeSpace Boutique",
+  "short_name": "MackeSpace",
+  "description": "Boutique électronique MackeSpace au Mali",
+  "lang": "fr",
+  "start_url": "/boutique",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f7fb",
+  "theme_color": "#102c65",
+  "icons": [
+    { "src": "/mackespace-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
