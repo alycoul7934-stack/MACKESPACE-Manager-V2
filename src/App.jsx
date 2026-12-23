@@ -192,7 +192,7 @@ function OrderTable({rows,onStatusChange}) {
 
 function RecordModal({type,onClose,onSave}) {
   const [busy,setBusy] = useState(false); const [error,setError] = useState('');
-  const [form,setForm] = useState({date:today(),payment_method:'cash'}); const [photo,setPhoto] = useState(null); const [photoPreview,setPhotoPreview] = useState('');
+  const [form,setForm] = useState(() => type === 'expenses' ? {date:today(),payment_method:'cash'} : {}); const [photo,setPhoto] = useState(null); const [photoPreview,setPhotoPreview] = useState('');
   const fields = {
     products: [{k:'name',l:'Nom du produit',req:true},{k:'brand',l:'Marque'},{k:'category',l:'Catégorie'},{k:'sku',l:'Référence / SKU'},{k:'image_url',l:'URL de la photo du produit'},{k:'purchase_price',l:'Prix d’achat',num:true},{k:'sale_price',l:'Prix de vente',num:true},{k:'stock_quantity',l:'Stock initial',num:true},{k:'minimum_stock',l:'Seuil d’alerte',num:true}],
     suppliers: [{k:'name',l:'Nom du fournisseur',req:true},{k:'phone',l:'Téléphone'},{k:'email',l:'E-mail',email:true},{k:'address',l:'Adresse'}],
