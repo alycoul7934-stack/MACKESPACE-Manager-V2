@@ -69,10 +69,20 @@ function App() {
   const refresh = useCallback(async () => {
     if (!session?.user) return;
     const tables = ['products', 'suppliers', 'sales', 'purchases', 'expenses', 'store_orders'];
-    const results = await Promise.all(tables.map((table) => supabase.from(table).select(table === 'store_orders' ? '*,store_order_items(*)' : '*').order(table === 'products' || table === 'suppliers' || table === 'store_orders' ? 'created_at' : table === 'sales' ? 'sale_date' : table === 'purchases' ? 'purchase_date' : 'expense_date', { ascending: false }).limit(100)));
-    const failed = results.find((r) => r.error);
-    if (failed) throw failed.error;
-    setData(Object.fromEntries(tables.map((table, i) => [table, results[i].data || []])));
+    const results = await Promise.all(tables.map(async (table) => {
+      const result = await supabase.from(table)
+        .select(table === 'store_orders' ? '*,store_order_items(*)' : '*')
+        .order(table === 'products' || table === 'suppliers' || table === 'store_orders' ? 'created_at' : table === 'sales' ? 'sale_date' : table === 'purchases' ? 'purchase_date' : 'expense_date', { ascending: false })
+        .limit(100);
+      return { table, ...result };
+    }));
+    const successful = results.filter((result) => !result.error);
+    setData((previous) => ({
+      ...previous,
+      ...Object.fromEntries(successful.map((result) => [result.table, result.data || []]))
+    }));
+    const failed = results.filter((result) => result.error);
+    if (failed.length) setNotice('Certaines rubriques n’ont pas pu se charger : ' + failed.map(result => result.table).join(', '));
   }, [session]);
 
   useEffect(() => {
@@ -116,7 +126,7 @@ function App() {
   async function saveRecord(table, values) {
     const { error } = await supabase.from(table).insert(values);
     if (error) throw error;
-    setModal(''); setNotice('Enregistrement effectué.'); await refresh();
+    setModal(''); setSearch(''); await refresh(); setNotice('Enregistrement effectué.');
   }
 
   if (!supabaseConfigured) return <div className="setup-screen"><div className="setup-card"><div className="brand-mark"><Zap /></div><h1>Configuration requise</h1><p>Les variables <code>VITE_SUPABASE_URL</code> et <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> doivent être configurées dans Vercel.</p></div></div>;
