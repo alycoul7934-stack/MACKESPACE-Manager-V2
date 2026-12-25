@@ -148,7 +148,7 @@ function App() {
           </section>}
       </div>
     </main>
-    {modal && <RecordModal type={modal} products={data.products} onClose={()=>setModal('')} onSave={saveRecord/>}
+    {modal && <RecordModal type={modal} products={data.products} onClose={()=>setModal('')} onSave={saveRecord}/>}
   </div>;
 }
 
